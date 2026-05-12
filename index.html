@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Invoice approval workflow — interactive walkthrough</title>
+<style>
+  :root {
+    color-scheme: light;
+    --color-text-primary: #201f1e;
+    --color-text-secondary: #605e5c;
+    --color-background-primary: #ffffff;
+    --color-background-secondary: #faf9f8;
+    --color-border-tertiary: #e1dfdd;
+    --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #f3f2f1; font-family: var(--font-sans); color: var(--color-text-primary); }
+  body { min-height: 100vh; padding: 32px 16px; }
+  .page { max-width: 760px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 32px 36px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); border: 0.5px solid var(--color-border-tertiary); }
+  .header { margin-bottom: 1.5rem; }
+  .header h1 { font-size: 22px; font-weight: 500; margin: 0 0 6px; }
+  .header p { font-size: 13px; color: var(--color-text-secondary); margin: 0; line-height: 1.6; }
+  .header .branding { font-size: 11px; color: var(--color-text-secondary); margin-top: 12px; padding-top: 12px; border-top: 0.5px solid var(--color-border-tertiary); }
+  .step-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 1.5rem; }
+  .step-btn { all: unset; cursor: pointer; padding: 12px 8px; border-radius: 8px; border: 2px solid transparent; text-align: center; transition: all 0.15s ease; }
+  .step-btn:hover { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(0,0,0,0.04); }
+  .step-btn .num { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 500; margin-bottom: 6px; }
+  .step-btn .title { font-size: 12px; font-weight: 500; }
+  .step-btn .actor { font-size: 10px; margin-top: 2px; }
+  .step-btn.manual { background: #E6F1FB; }
+  .step-btn.manual .num { background: #185FA5; }
+  .step-btn.manual .title { color: #0C447C; }
+  .step-btn.manual .actor { color: #185FA5; }
+  .step-btn.auto { background: #EEEDFE; }
+  .step-btn.auto .num { background: #534AB7; }
+  .step-btn.auto .title { color: #3C3489; }
+  .step-btn.auto .actor { color: #534AB7; }
+  .step-btn.active { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.06); }
+  .step-btn.manual.active { border-color: #185FA5; }
+  .step-btn.auto.active { border-color: #534AB7; }
+  #detail-panel { background: #fff; border: 0.5px solid var(--color-border-tertiary); border-radius: 12px; padding: 22px 26px; min-height: 380px; }
+  .badge-meta { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; }
+  .pill { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 500; }
+  .pill.manual { background: #E6F1FB; color: #0C447C; }
+  .pill.auto { background: #EEEDFE; color: #3C3489; }
+  .mode-label { font-size: 11px; color: var(--color-text-secondary); }
+  .step-title { font-size: 17px; font-weight: 500; margin: 8px 0 4px; }
+  .step-subtitle { font-size: 13px; color: var(--color-text-secondary); margin: 0 0 16px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .label-small { font-size: 12px; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 6px; }
+  .body-text { font-size: 13px; margin: 0 0 16px; line-height: 1.6; }
+  code.inline { background: #F1EFE8; padding: 1px 5px; border-radius: 3px; font-size: 12px; font-family: var(--font-mono); }
+  .visual { border: 0.5px solid var(--color-border-tertiary); border-radius: 6px; background: #fafafa; overflow: hidden; }
+  .visual .head { padding: 6px 12px; background: #f0f0f0; font-size: 11px; color: #444; border-bottom: 0.5px solid #ddd; }
+  .visual .body { padding: 14px; }
+  .file-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: #d6e6ff; border-radius: 3px; }
+  .pdf-icon { width: 22px; height: 28px; background: #cc1f1f; border-radius: 2px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 8px; font-weight: 700; }
+  .extract-box { padding: 12px 14px; font-size: 11px; font-family: var(--font-mono); line-height: 1.7; }
+  .extract-box .key { color: #888; }
+  .extract-box .ok { color: #107c10; }
+  .extract-box .matched { color: #3C3489; }
+  .extract-box .note { color: #888; margin-top: 4px; font-size: 10px; }
+  .tier-card { background: #fff; border-radius: 4px; padding: 10px; margin-bottom: 6px; }
+  .tier-card.inactive { border: 0.5px solid #E0DDD8; }
+  .tier-card.active { border: 2px solid #185FA5; }
+  .tier-card .range { font-size: 11px; color: #605e5c; }
+  .tier-card .range.active { color: #0C447C; font-weight: 500; }
+  .tier-card .name { font-size: 12px; font-weight: 500; color: #3C3489; }
+  .tier-card .name.active { color: #0C447C; }
+  .tier-card .who { font-size: 11px; color: #185FA5; margin-top: 2px; }
+  .outlook-card { border-radius: 6px; overflow: hidden; background: #fff; border: 0.5px solid var(--color-border-tertiary); }
+  .outlook-card .head { padding: 8px 12px; background: #fafafa; border-bottom: 0.5px solid #e1dfdd; font-size: 11px; color: #605e5c; }
+  .outlook-card .head strong { color: #201f1e; }
+  .outlook-card .body { padding: 10px 12px; font-size: 11px; line-height: 1.6; }
+  .btn-row { display: flex; gap: 4px; margin-top: 10px; }
+  .btn-mock { flex: 1; padding: 6px; border-radius: 2px; text-align: center; font-size: 10px; font-weight: 500; }
+  .btn-mock.approve { background: #107c10; color: #fff; }
+  .btn-mock.changes { background: #fff; color: #323130; border: 1px solid #8a8886; }
+  .btn-mock.reject { background: #a4262c; color: #fff; }
+  .btn-mock.send { background: #0078d4; color: #fff; flex: 1; }
+  .btn-mock.edit { background: #fff; color: #323130; border: 1px solid #8a8886; padding: 5px 12px; }
+  table.sheet { width: 100%; font-size: 10px; border-collapse: collapse; font-family: var(--font-mono); }
+  table.sheet th { background: #f9f9f9; padding: 6px; border: 0.5px solid #e0e0e0; font-weight: 600; font-family: var(--font-sans); }
+  table.sheet th.highlight { background: #fff4ce; }
+  table.sheet td { padding: 6px; border: 0.5px solid #e0e0e0; font-size: 9px; }
+  table.sheet td.empty { color: #888; }
+  table.sheet td.written { background: #dff6dd; color: #0F6E56; font-weight: 600; }
+  table.coding-mini { width: 100%; font-size: 9px; border-collapse: collapse; }
+  table.coding-mini th { background: #f3f2f1; padding: 4px; text-align: left; font-weight: 600; }
+  table.coding-mini td { padding: 4px; border-bottom: 0.5px solid #edebe9; }
+  table.coding-mini td.num { text-align: right; }
+  .audit-mini { margin-top: 8px; padding: 6px 8px; background: #f3f2f1; border-radius: 3px; font-size: 10px; }
+  .footer { margin-top: 1.5rem; padding-top: 1rem; border-top: 0.5px solid var(--color-border-tertiary); font-size: 11px; color: var(--color-text-secondary); }
+  .legend { display: flex; gap: 12px; align-items: center; margin-top: 8px; font-size: 11px; color: var(--color-text-secondary); }
+  .legend-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 999px; font-size: 11px; }
+  .legend-pill.auto { background: #EEEDFE; color: #3C3489; }
+  .legend-pill.manual { background: #E6F1FB; color: #0C447C; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <h1>Invoice approval — interactive walkthrough</h1>
+    <p>Click any step below to see what happens, who's involved, how long it takes, and what's on screen at that stage. Designed for a CFO briefing — no technical detail required.</p>
+    <div class="legend">
+      <span class="legend-pill auto">Automated · system runs it</span>
+      <span class="legend-pill manual">Manual · a person does it</span>
+    </div>
+  </div>
+
+  <div class="step-row">
+    <button data-step="1" class="step-btn manual active">
+      <div class="num">1</div>
+      <div class="title">Invoice in</div>
+      <div class="actor">Submitter</div>
+    </button>
+    <button data-step="2" class="step-btn auto">
+      <div class="num">2</div>
+      <div class="title">Auto-coded</div>
+      <div class="actor">System</div>
+    </button>
+    <button data-step="3" class="step-btn auto">
+      <div class="num">3</div>
+      <div class="title">Routed</div>
+      <div class="actor">System</div>
+    </button>
+    <button data-step="4" class="step-btn manual">
+      <div class="num">4</div>
+      <div class="title">Approved</div>
+      <div class="actor">Approver</div>
+    </button>
+    <button data-step="5" class="step-btn auto">
+      <div class="num">5</div>
+      <div class="title">Budget updated</div>
+      <div class="actor">System</div>
+    </button>
+    <button data-step="6" class="step-btn manual">
+      <div class="num">6</div>
+      <div class="title">Sent to AP</div>
+      <div class="actor">Submitter</div>
+    </button>
+  </div>
+
+  <div id="detail-panel"></div>
+
+  <div class="footer">
+    Australian Olympic Committee · LA28 invoice approval workflow · Prepared for CFO briefing
+  </div>
+</div>
+
+<div id="step-data" style="display: none;">
+
+  <div data-step="1">
+    <div class="badge-meta">
+      <span class="pill manual">Step 1 · Submitter · &lt; 1 min</span>
+      <span class="mode-label">Manual</span>
+    </div>
+    <p class="step-title">Invoice arrives</p>
+    <p class="step-subtitle">A PDF lands in the Invoices folder.</p>
+    <div class="grid-2">
+      <div>
+        <p class="label-small">What happens</p>
+        <p class="body-text">Vendor emails the invoice (or Hayden saves a copy). The PDF is dropped into <code class="inline">Desktop\Invoices\Inbox\</code>. No special tool, no portal login.</p>
+        <p class="label-small">Who acts</p>
+        <p class="body-text">Hayden (or anyone with permission to submit). In production, vendor emails are auto-saved to OneDrive — even fully hands-off.</p>
+        <p class="label-small">Why it matters</p>
+        <p class="body-text" style="margin-bottom: 0;">No new system to learn. Invoices live where invoices have always lived — in a folder.</p>
+      </div>
+      <div>
+        <div class="visual">
+          <div class="head">📁 Desktop &gt; Invoices &gt; Inbox</div>
+          <div class="body">
+            <div class="file-row">
+              <div class="pdf-icon">PDF</div>
+              <div style="font-size: 11px;">0233778207.pdf</div>
+              <div style="font-size: 10px; color: #888; margin-left: auto;">just now</div>
+            </div>
+            <p style="font-size: 11px; color: #888; margin: 14px 0 0; text-align: center; font-style: italic;">Drag-and-drop, no system to learn</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div data-step="2">
+    <div class="badge-meta">
+      <span class="pill auto">Step 2 · System · ~ 10 sec</span>
+      <span class="mode-label">Automated</span>
+    </div>
+    <p class="step-title">Auto-coded to the budget</p>
+    <p class="step-subtitle">The skill reads the PDF and matches each line to budget rows.</p>
+    <div class="grid-2">
+      <div>
+        <p class="label-small">What happens</p>
+        <p class="body-text">Python skill extracts the vendor, invoice number, dates, totals, GST, and line items. Each line is matched against the budget xlsx with a similarity score — top match auto-coded, low confidence flagged for review.</p>
+        <p class="label-small">Who acts</p>
+        <p class="body-text">No one. The skill runs automatically when a PDF lands in the folder.</p>
+        <p class="label-small">Why it matters</p>
+        <p class="body-text" style="margin-bottom: 0;">Eliminates the manual re-key step. Coding consistency improves over time as the skill learns vendor patterns.</p>
+      </div>
+      <div>
+        <div class="visual extract-box">
+          <div class="note">[ Extracted from PDF ]</div>
+          <div><span class="key">vendor:</span> ASICS Oceania <span class="ok">✓</span></div>
+          <div><span class="key">invoice:</span> INV-233778207 <span class="ok">✓</span></div>
+          <div><span class="key">date:</span> 10/03/2026 <span class="ok">✓</span></div>
+          <div><span class="key">total:</span> AUD 19,316.00 <span class="ok">✓</span></div>
+          <div><span class="key">net+gst:</span> 17,560 + 1,756 <span class="ok">✓</span></div>
+          <div style="margin: 8px 0 4px;" class="note">[ Matched to budget ]</div>
+          <div class="matched">Operations · 50507 Outfitting</div>
+          <div class="matched">WP=BAU · Zone=Sydney HQ</div>
+          <div class="note">match score: 87%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div data-step="3">
+    <div class="badge-meta">
+      <span class="pill auto">Step 3 · System · instant</span>
+      <span class="mode-label">Automated</span>
+    </div>
+    <p class="step-title">Routed to the right approver</p>
+    <p class="step-subtitle">Tier picked by dollar amount, approver picked by functional area.</p>
+    <div class="grid-2">
+      <div>
+        <p class="label-small">What happens</p>
+        <p class="body-text">System looks at the invoice total to pick the tier, then at the Functional Area to pick the named approver inside that tier. Always the right person, no human judgement needed.</p>
+        <p class="label-small">Who acts</p>
+        <p class="body-text">No one. The tier matrix is configured once and runs forever.</p>
+        <p class="label-small">Why it matters</p>
+        <p class="body-text" style="margin-bottom: 0;">Eliminates "who approves this one?" delays. Threshold-based controls are auditable and compliant.</p>
+      </div>
+      <div>
+        <div class="visual" style="padding: 14px;">
+          <div style="font-size: 11px; color: #888; margin-bottom: 10px; text-align: center;">Invoice total → tier → approver</div>
+          <div class="tier-card inactive">
+            <div class="range">≤ $5,000</div>
+            <div class="name">Self-approve (Hayden)</div>
+          </div>
+          <div class="tier-card active">
+            <div class="range active">$5k – $50k ← THIS INVOICE</div>
+            <div class="name active">Functional area lead</div>
+            <div class="who">Operations → Claire Bennett</div>
+            <div class="who">Equipment → Amy Petrolo</div>
+          </div>
+          <div class="tier-card inactive">
+            <div class="range">&gt; $50,000</div>
+            <div class="name">Director (Todd Day)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div data-step="4">
+    <div class="badge-meta">
+      <span class="pill manual">Step 4 · Approver · ~ 30 sec</span>
+      <span class="mode-label">Manual</span>
+    </div>
+    <p class="step-title">Approved in Outlook</p>
+    <p class="step-subtitle">One click inside an email — no new tool to learn.</p>
+    <div class="grid-2">
+      <div>
+        <p class="label-small">What happens</p>
+        <p class="body-text">Approver receives an email in Outlook with the invoice details, the coded splits, budget impact, and three buttons: Approve · Request changes · Reject. They click one. The decision flows back to Power Automate.</p>
+        <p class="label-small">Who acts</p>
+        <p class="body-text">Whoever the routing tier identified — Claire, Amy, or Todd.</p>
+        <p class="label-small">Why it matters</p>
+        <p class="body-text" style="margin-bottom: 0;">Approvers never leave Outlook. No portal logins, no app installs, no friction. Faster decisions, higher compliance.</p>
+      </div>
+      <div>
+        <div class="outlook-card">
+          <div class="head">
+            <strong>Approval needed — INV-233778207</strong><br>
+            From: Power Automate
+          </div>
+          <div class="body">
+            <div><strong>Vendor:</strong> ASICS Oceania</div>
+            <div><strong>Total:</strong> AUD 19,316.00</div>
+            <div><strong>Coded:</strong> 50507 Outfitting · Operations</div>
+            <div class="btn-row">
+              <div class="btn-mock approve">Approve</div>
+              <div class="btn-mock changes">Request changes</div>
+              <div class="btn-mock reject">Reject</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div data-step="5">
+    <div class="badge-meta">
+      <span class="pill auto">Step 5 · System · ~ 5 sec</span>
+      <span class="mode-label">Automated</span>
+    </div>
+    <p class="step-title">Budget updated in real time</p>
+    <p class="step-subtitle">Actuals written into the exact cell on the budget xlsx.</p>
+    <div class="grid-2">
+      <div>
+        <p class="label-small">What happens</p>
+        <p class="body-text">As soon as approval lands, the skill opens the budget xlsx in OneDrive, finds the matched row, and writes the actual to the month column matching the invoice date. Over-budget lines auto-flag.</p>
+        <p class="label-small">Who acts</p>
+        <p class="body-text">No one. Triggered by the approver's click in Step 4.</p>
+        <p class="label-small">Why it matters</p>
+        <p class="body-text" style="margin-bottom: 0;">No month-end reconciliation. Budget actuals match what's been approved, always.</p>
+      </div>
+      <div>
+        <div class="visual">
+          <div class="head" style="font-family: var(--font-sans);">Operations sheet · row 109 · column "Mar-26"</div>
+          <table class="sheet">
+            <thead>
+              <tr>
+                <th>Description</th>
+                <th>Feb-26</th>
+                <th class="highlight">Mar-26</th>
+                <th>Apr-26</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>AOC Corporate Polos 2026</td>
+                <td class="empty">—</td>
+                <td class="written">$19,316</td>
+                <td class="empty">—</td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="font-size: 10px; color: #888; padding: 8px 10px 12px; margin: 0;">Before: empty · After: $19,316.00 in the right cell, written automatically</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div data-step="6">
+    <div class="badge-meta">
+      <span class="pill manual">Step 6 · Submitter · ~ 10 sec</span>
+      <span class="mode-label">Manual review &amp; send</span>
+    </div>
+    <p class="step-title">Sent to Accounts Payable</p>
+    <p class="step-subtitle">Draft email pre-built in the AP intake format — review, click send.</p>
+    <div class="grid-2">
+      <div>
+        <p class="label-small">What happens</p>
+        <p class="body-text">A draft email lands in Hayden's Outlook drafts folder with the AP coding table pre-populated, the PDF attached, and the approval audit included. Hayden reviews and clicks Send.</p>
+        <p class="label-small">Who acts</p>
+        <p class="body-text">Hayden — a final human check before the invoice leaves the org's systems.</p>
+        <p class="label-small">Why it matters</p>
+        <p class="body-text" style="margin-bottom: 0;">AP receives invoices in exactly the format they want, every time. No re-keying, no follow-up emails for missing codes.</p>
+      </div>
+      <div>
+        <div class="outlook-card">
+          <div class="head">
+            <strong>Invoice for processing — INV-233778207 — Approved</strong><br>
+            To: accountspayable@olympics.com.au
+          </div>
+          <div class="body" style="padding: 10px 12px;">
+            <table class="coding-mini">
+              <tr>
+                <th>Date</th>
+                <th>GL Account</th>
+                <th>Project</th>
+                <th style="text-align: right;">Value</th>
+              </tr>
+              <tr>
+                <td>10/03/26</td>
+                <td>50507 Outfitting</td>
+                <td>BAU</td>
+                <td class="num">19,316.00</td>
+              </tr>
+            </table>
+            <div class="audit-mini"><strong>Audit:</strong> Approved by Claire Bennett · 30/04/26 · Tier: Functional lead</div>
+            <div class="btn-row">
+              <div class="btn-mock send">Send</div>
+              <div class="btn-mock edit">Edit</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function() {
+  function setActive(stepNum) {
+    document.querySelectorAll('.step-btn').forEach(b => {
+      b.classList.toggle('active', b.getAttribute('data-step') === String(stepNum));
+    });
+    var src = document.querySelector('#step-data > [data-step="' + stepNum + '"]');
+    var panel = document.getElementById('detail-panel');
+    if (src && panel) {
+      panel.innerHTML = src.innerHTML;
+    }
+  }
+  document.querySelectorAll('.step-btn').forEach(b => {
+    b.addEventListener('click', function() {
+      setActive(b.getAttribute('data-step'));
+    });
+  });
+  setActive('1');
+})();
+</script>
+
+</body>
+</html>
